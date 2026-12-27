@@ -44,6 +44,7 @@ a { color: var(--link); }
 .deck .btn { font-size: 1.0625rem; padding-block: 12px; }
 .clock { font-variant-numeric: tabular-nums; font-weight: 600; }
 .deck .clock { font-size: 1.5rem; min-width: 4.5ch; text-align: left; margin-right: 8px; }
+.share-note { margin: 14px auto 0; min-height: 1.45em; }
 .live-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--signal); }
 .paused .live-dot { background: none; border: 3px solid var(--soft); }
 .sources { display: grid; gap: 16px; }
@@ -125,8 +126,7 @@ code { background: var(--ground); padding: 2px 6px; border-radius: 4px; font-siz
 /* Floating controls window */
 .float { height: 100vh; display: grid; grid-template-rows: minmax(0, 1fr) auto; place-items: center; gap: 10px; padding: 12px; background: var(--ink); color: #fff; }
 .float.compact { grid-template-rows: 1fr; }
-.float video { height: 100%; max-width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 50%; }
-.float video.mirror { transform: scaleX(-1); }
+.float video { width: 100%; height: 100%; object-fit: contain; border-radius: 6px; }
 .float .row { display: flex; align-items: center; gap: 8px; }
 .float .btn { padding: 6px 14px; font-size: 0.875rem; }
 .float .btn:not(.record) { border-color: #fff; }
@@ -137,3 +137,10 @@ code { background: var(--ground); padding: 2px 6px; border-radius: 4px; font-siz
   #recordings .when { display: none; }
 }
 .result ol { padding-left: 20px; display: grid; gap: 8px; }
+.speed { margin-top: 14px; display: flex; align-items: center; gap: 16px; }
+.speed legend { float: left; margin: 0; }
+.speeds { display: flex; flex-wrap: wrap; gap: 6px; }
+.speeds span { text-align: center; min-width: 84px; background: var(--panel); }
+.speeds b, .speeds small { display: block; font-variant-numeric: tabular-nums; }
+.speeds b { font-weight: 600; }
+.speeds small { font-size: 0.8125rem; }

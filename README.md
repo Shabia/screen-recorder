@@ -5,11 +5,13 @@ Record your screen with your face in a circle in the corner, trim it, and share 
 ## What it does
 
 - Records a tab, a window or your whole screen, with your camera and microphone
+- Floats your camera in a circle above every window when you share your whole screen, so you always see where it is in the recording
 - Moves and resizes the camera circle, or records only the screen or only the camera
 - Pauses and resumes, with floating controls that stay on top of other windows
 - Saves to disk every two seconds, so length is limited only by disk space and a crash keeps what you recorded
 - Trims the start and end, removes quiet starts, endings and pauses, and cuts any part in the middle
 - Records at your screen's full resolution, up to 4096 x 2304
+- Speeds up the video from 1.1x to 1.5x while keeping your voice at its normal pitch
 - Shares on YouTube, downloads an MP4, or sends it to Dropbox
 
 ## Start it
@@ -27,6 +29,8 @@ npm start
 Chrome opens at http://localhost:4747. You can also double-click `start.command` in Finder.
 
 The first time you record, macOS asks you to let Chrome use your camera, microphone and screen. For the screen, turn on Google Chrome in System Settings, Privacy & Security, Screen & System Audio Recording, then reopen Chrome.
+
+The floating camera is a small Mac app in `mac/`, built the first time you start. It needs Apple's command line tools (`xcode-select --install`), and macOS asks once to let Screen Recorder Camera use your camera. Without it, your camera is added to the video but not shown on your screen.
 
 Recordings are kept in `Movies/Screen Recorder` on your Mac. Nothing is uploaded unless you choose Dropbox.
 

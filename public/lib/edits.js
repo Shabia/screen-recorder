@@ -1,8 +1,9 @@
 // Pure editing logic, shared by the browser editor and the server export.
-// An edit is { start, end, cuts: [[from, to], ...] }, all in seconds.
+// An edit is { start, end, cuts: [[from, to], ...], speed }. Times are seconds in the original video.
 
 export const LEVEL_WINDOW = 0.05; // seconds of audio covered by each loudness value
 export const FPS = 30;
+export const speedOf = (edit) => edit?.speed ?? 1; // edits saved before speed existed have none
 
 const round = (t) => Math.round(t * 1000) / 1000;
 
@@ -41,6 +42,7 @@ export function cleanEdit(edit, duration) {
     start: round(start),
     end: round(end),
     cuts: mergeRanges(valid).map(([a, b]) => [round(a), round(b)]),
+    speed: Math.round(Math.min(2, Math.max(0.5, num(edit?.speed, 1))) * 100) / 100,
   };
 }
 
@@ -54,8 +56,11 @@ export function keptSegments({ start, end, cuts }) {
 export const keptDuration = (edit) =>
   keptSegments(edit).reduce((sum, [a, b]) => sum + (b - a), 0);
 
+/** How long the finished video plays for. */
+export const finalDuration = (edit) => keptDuration(edit) / speedOf(edit);
+
 export const isUnedited = (edit, duration) =>
-  edit.start <= 0.001 && edit.end >= duration - 0.001 && edit.cuts.length === 0;
+  edit.start <= 0.001 && edit.end >= duration - 0.001 && edit.cuts.length === 0 && speedOf(edit) === 1;
 
 /**
  * Find quiet stretches from loudness values (dB, one per LEVEL_WINDOW).

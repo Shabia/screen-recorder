@@ -21,9 +21,13 @@ let bubble = { x: saved.x ?? 0.12, y: saved.y ?? 0.8 };
 let frame = { width: 1280, height: 720 }; // size of the finished picture
 let active = false;
 let onFinished = () => {};
+let onScreen = 'off'; // the camera circle floating on the real screen
+let onScreenFeed = null;
+let onScreenSent = '';
 
 const layout = () => document.querySelector('[name=layout]:checked').value;
 const size = () => Number(document.querySelector('[name=size]:checked').value);
+const surface = () => screen?.getVideoTracks()[0]?.getSettings().displaySurface;
 export const isRecording = () => Boolean(live);
 
 // ---- Preview ----
@@ -52,8 +56,11 @@ function placeBubble() {
 function refresh() {
   const mode = layout();
   const needsScreen = mode !== 'camera';
-  worker?.postMessage({ options: { layout: mode, mirror: $('mirror').checked, maxHeight: Number($('quality').value) } });
-  $('bubble').hidden = !(mode === 'both' && camera && screen);
+  updateOnScreen();
+  // When the circle floats on your screen it is already in the picture, so it is not added twice.
+  const inPicture = mode === 'both' && onScreen === 'running';
+  worker?.postMessage({ options: { layout: inPicture ? 'screen' : mode, mirror: $('mirror').checked, maxHeight: Number($('quality').value) } });
+  $('bubble').hidden = !(mode === 'both' && camera && screen) || inPicture;
   $('sizes').hidden = mode !== 'both';
   $('share').hidden = !needsScreen;
   $('share').textContent = screen ? 'Share something else' : 'Choose what to share';
@@ -63,11 +70,47 @@ function refresh() {
   $('stage-note').textContent = needsScreen && !screen
     ? 'Choose a tab, a window or your whole screen to begin.'
     : mode === 'camera' && !camera ? 'Turn on your camera to record yourself.' : '';
-  const whole = screen?.getVideoTracks()[0]?.getSettings().displaySurface === 'monitor';
-  $('floating-note').textContent = whole
+  $('floating-note').textContent = surface() === 'monitor'
     ? 'You are sharing your whole screen, so floating controls would appear in the video.'
-    : 'A small window with your camera, a timer, Pause and Finish that stays on top.';
+    : 'A small window that stays on top, with a live view of your recording, a timer, Pause and Finish.';
+  $('share-note').textContent = !screen || mode !== 'both' || !camera ? ''
+    : inPicture ? 'Your camera is on your screen now. Drag it anywhere, even while you record.'
+    : surface() === 'monitor' ? '' : 'To see your camera on top of every window as you switch, share your entire screen.';
   placeBubble();
+}
+
+// ---- Camera on your real screen, for whole-screen recordings ----
+const ON_SCREEN_NOTES = {
+  asking: 'macOS is asking to let Screen Recorder Camera use your camera. Choose Allow to see yourself on screen.',
+  denied: 'To see yourself on screen, turn on Screen Recorder Camera in System Settings, Privacy & Security, Camera. Until then your camera is added to the video.',
+  missing: 'The on-screen camera could not start. Your camera is still added to the video.',
+  unavailable: 'The on-screen camera is not running. Your camera is added to the video instead.',
+};
+function updateOnScreen() {
+  if (!active) return;
+  const settings = {
+    show: surface() === 'monitor' && layout() === 'both' && Boolean(camera),
+    size: size(),
+    mirror: $('mirror').checked,
+    camera: camera?.getVideoTracks()[0].label ?? '',
+  };
+  const next = JSON.stringify(settings);
+  if (next === onScreenSent || (!settings.show && !onScreenFeed)) return;
+  onScreenSent = next;
+  if (settings.show && !onScreenFeed) {
+    onScreenFeed = new EventSource('/api/overlay/stream');
+    onScreenFeed.onmessage = ({ data }) => {
+      const { status } = JSON.parse(data);
+      if (status === onScreen) return;
+      onScreen = status;
+      if (ON_SCREEN_NOTES[status]) toast(ON_SCREEN_NOTES[status]);
+      refresh();
+    };
+    // Open the connection first: the circle disappears whenever this page does.
+    onScreenFeed.onopen = () => api('POST', 'overlay', JSON.parse(onScreenSent)).catch(() => {});
+    onScreenFeed.onerror = () => { if (onScreen !== 'off') { onScreen = 'off'; refresh(); } };
+  } else if (settings.show) api('POST', 'overlay', settings).catch(() => {});
+  else { onScreenFeed.close(); onScreenFeed = null; onScreen = 'off'; }
 }
 
 // ---- Camera and microphone ----
@@ -163,7 +206,7 @@ async function chooseScreen() {
   let stream;
   try {
     stream = await navigator.mediaDevices.getDisplayMedia({
-      video: { frameRate: { ideal: 30 }, width: { ideal: 4096 }, height: { ideal: 2304 } },
+      video: { frameRate: { ideal: 30 }, width: { ideal: 4096 }, height: { ideal: 2304 }, displaySurface: 'monitor' },
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
       systemAudio: 'include', surfaceSwitching: 'include', selfBrowserSurface: 'exclude', monitorTypeSurfaces: 'include',
     });
@@ -181,7 +224,7 @@ async function chooseScreen() {
     audio.screenNode = audio.context.createMediaStreamSource(new MediaStream(stream.getAudioTracks()));
     audio.screenNode.connect(audio.destination);
   }
-  $('floating').checked = track.getSettings().displaySurface !== 'monitor';
+  $('floating').checked = surface() !== 'monitor';
   refresh();
 }
 function dropScreen() {
@@ -194,9 +237,9 @@ function dropScreen() {
 // ---- Floating controls ----
 async function openFloating() {
   if (!$('floating').checked || !('documentPictureInPicture' in window)) return;
-  const surface = screen?.getVideoTracks()[0].getSettings().displaySurface;
-  const showFace = camera && layout() === 'both' && surface !== 'monitor';
-  try { floating = await documentPictureInPicture.requestWindow({ width: 300, height: showFace ? 300 : 80 }); } catch { return; }
+  // A live view of the finished picture, so you can see where your camera sits.
+  const showView = surface() !== 'monitor';
+  try { floating = await documentPictureInPicture.requestWindow({ width: 380, height: showView ? 290 : 80 }); } catch { return; }
   const doc = floating.document;
   const css = doc.createElement('link');
   css.rel = 'stylesheet';
@@ -204,10 +247,10 @@ async function openFloating() {
   doc.head.append(css);
   doc.title = 'Screen Recorder';
   const box = doc.createElement('div');
-  box.className = showFace ? 'float' : 'float compact';
-  if (showFace) {
+  box.className = showView ? 'float' : 'float compact';
+  if (showView) {
     const face = doc.createElement('video');
-    Object.assign(face, { muted: true, autoplay: true, playsInline: true, srcObject: camera, className: $('mirror').checked ? 'mirror' : '' });
+    Object.assign(face, { muted: true, autoplay: true, playsInline: true, srcObject: $('preview').srcObject });
     box.append(face);
   }
   const row = doc.createElement('div');
@@ -378,6 +421,10 @@ export async function open() {
 }
 export function close() {
   active = false;
+  onScreenFeed?.close();
+  onScreenFeed = null;
+  onScreen = 'off';
+  onScreenSent = '';
   stopStream(camera);
   stopStream(mic);
   camera = mic = null;

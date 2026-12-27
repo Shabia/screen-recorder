@@ -1,5 +1,5 @@
 import { $, api, toast, wait } from './api.js';
-import { LEVEL_WINDOW, cleanEdit, findPauses, formatTime, isUnedited, keptDuration, subtractRange } from './lib/edits.js';
+import { LEVEL_WINDOW, cleanEdit, finalDuration, findPauses, formatTime, isUnedited, keptDuration, subtractRange } from './lib/edits.js';
 
 let rec = null;
 let edit = null;
@@ -73,7 +73,13 @@ function render() {
   $('reset').disabled = isUnedited(edit, duration);
   $('total').textContent = formatTime(duration, true);
   const kept = keptDuration(edit);
-  $('final-length').textContent = isUnedited(edit, duration) ? `Final video: ${formatTime(kept)}` : `Final video: ${formatTime(kept)}, trimmed from ${formatTime(duration)}`;
+const length = finalDuration(edit);
+  $('final-length').textContent = isUnedited(edit, duration) ? `Final video: ${formatTime(length)}` : `Final video: ${formatTime(length)}, down from ${formatTime(duration)}`;
+  for (const input of document.querySelectorAll('[name=speed]')) {
+    input.checked = Number(input.value) === edit.speed;
+    input.nextElementSibling.lastElementChild.textContent = formatTime(kept / Number(input.value));
+  }
+  video.playbackRate = video.defaultPlaybackRate = edit.speed;
   const nothing = kept < 0.05;
   $('youtube').disabled = $('download').disabled = $('dropbox').disabled = working || nothing;
 }
@@ -178,7 +184,7 @@ async function download() {
  * personal apps as private, so those could never be shared.
  */
 async function shareOnYouTube() {
-  const long = keptDuration(edit) > 15 * 60;
+  const long = finalDuration(edit) > 15 * 60;
   const job = await runJob('youtube');
   if (!job) return;
   const box = $('result');
@@ -290,6 +296,7 @@ export function setup() {
   $('cut-pauses').onclick = () => change({ ...edit, cuts: [...edit.cuts, ...inside()] });
   $('cut-selection').onclick = cutSelection;
   $('undo').onclick = undo;
+  $('speed').onchange = (e) => change({ ...edit, speed: Number(e.target.value) });
   $('reset').onclick = () => change({});
   $('download').onclick = download;
   $('dropbox').onclick = sendToDropbox;

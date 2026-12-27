@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url';
 import * as store from './store.js';
 import * as media from './media.js';
 import * as dropbox from './dropbox.js';
-import { cleanEdit, isUnedited, keptDuration } from '../public/lib/edits.js';
+import * as overlay from './overlay.js';
+import { cleanEdit, finalDuration, isUnedited } from '../public/lib/edits.js';
 
 const { UserError, fileIn } = store;
 const PORT = Number(process.env.PORT) || 4747;
@@ -81,7 +82,7 @@ async function renderEdit(id, job) {
   const exists = await fs.access(out).then(() => true, () => false);
   if (meta.exported === key && exists) return out;
   job.step = 'Applying your edits';
-  const total = keptDuration(meta.edit);
+  const total = finalDuration(meta.edit);
   await media.exportEdit(fileIn(id, 'video.mp4'), fileIn(id, 'edited.part'), meta.edit, meta.hasAudio, (t) => { job.progress = Math.min(0.99, t / total); });
   await fs.rename(fileIn(id, 'edited.part'), out);
   await store.update(id, { exported: key });
@@ -149,6 +150,12 @@ async function route(req, res, url) {
 
   if (area === 'state' && req.method === 'GET') {
     return reply(res, { recordings: (await store.list()).map(view), freeBytes: await store.freeBytes(), dropbox: await dropbox.status() });
+  }
+
+  if (area === 'overlay') {
+    if (req.method === 'GET' && id === 'stream') return overlay.connect(req, res);
+    if (req.method === 'POST' && id === 'poll') return reply(res, overlay.poll(await json(req)));
+    if (req.method === 'POST' && !id) { await overlay.change(PORT, await json(req)); return reply(res); }
   }
 
   if (area === 'dropbox') {
@@ -276,6 +283,7 @@ for (const meta of await store.list()) {
   if (meta.status === 'processing') await store.update(meta.id, { status: 'interrupted' });
 }
 server.listen(PORT, '127.0.0.1', () => {
+  overlay.build();
   console.log(`Screen Recorder is running at ${ORIGINS[0]}\nRecordings are saved in ${store.ROOT}\nPress Ctrl+C to stop.`);
   if (process.platform === 'darwin' && !process.env.NO_OPEN) spawn('/usr/bin/open', ['-a', 'Google Chrome', ORIGINS[0]], { stdio: 'ignore' }).on('error', () => {});
 });

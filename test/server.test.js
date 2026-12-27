@@ -26,7 +26,7 @@ const settle = async (id) => {
 };
 const boot = async (env = {}) => {
   server = spawn(process.execPath, ['server/index.js'], {
-    env: { ...process.env, PORT, NO_OPEN: '1', RECORDINGS_DIR: path.join(dir, 'recordings'), CONFIG_DIR: path.join(dir, 'config'), DROPBOX_DIR: path.join(dir, 'Dropbox'),
+    env: { ...process.env, PORT, NO_OPEN: '1', CAMERA_TEST: '1', RECORDINGS_DIR: path.join(dir, 'recordings'), CONFIG_DIR: path.join(dir, 'config'), DROPBOX_DIR: path.join(dir, 'Dropbox'),
       DROPBOX_API_URL: 'http://127.0.0.1:4798', DROPBOX_CONTENT_URL: 'http://127.0.0.1:4798', ...env },
   });
   server.stderr.pipe(process.stderr);
@@ -121,6 +121,29 @@ test('many cuts do not let sound drift', async () => {
   assert.ok(Math.abs(flash - beep) < 0.06, `last flash ${flash}, last beep ${beep}`);
 });
 
+test('faster video keeps the pitch of the voice, and sound in sync, after cuts', async () => {
+  const src = path.join(dir, 'fast.mp4');
+  execFileSync(ffmpeg, ['-v', 'error', '-y', '-f', 'lavfi', '-i', "color=black:s=64x64:r=30:d=90,format=gray,geq=lum='if(lt(mod(N,60),15),235,16)'", '-f', 'lavfi', '-i', "aevalsrc='0.5*sin(2*PI*1000*t)*lt(mod(t,2),0.5)':s=48000:d=90", '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', src]);
+  const cuts = Array.from({ length: 40 }, (_, i) => [i * 2 + 1.013, i * 2 + 1.413]);
+  await Promise.all([1.1, 1.2, 1.3, 1.5].map(async (speed) => {
+    const out = path.join(dir, `fast-${speed}.mp4`);
+    await exportEdit(src, out, { start: 0, end: 90, cuts, speed }, true);
+    assert.ok(Math.abs((await probe(out)).duration - 74 / speed) < 0.1, `length at ${speed}x`);
+    const px = execFileSync(ffmpeg, ['-v', 'error', '-i', out, '-vf', 'scale=1:1', '-f', 'rawvideo', '-pix_fmt', 'gray', 'pipe:1']);
+    const pcm = execFileSync(ffmpeg, ['-v', 'error', '-i', out, '-ac', '1', '-ar', '48000', '-f', 's16le', 'pipe:1'], { maxBuffer: 1e9 });
+    const at = (i) => pcm.readInt16LE(i * 2);
+    let flash = 0;
+    for (let i = 1; i < px.length; i++) if (px[i] > 120 && px[i - 1] <= 120) flash = i / 30;
+    let beep = 0;
+    let last = -1e9;
+    for (let i = 0; i < pcm.length >> 1; i++) if (Math.abs(at(i)) > 3000) { if (i - last > 9600) beep = i; last = i; }
+    assert.ok(Math.abs(flash - beep / 48000) < 0.08, `${speed}x: last flash ${flash}, last beep ${beep / 48000}`);
+    let crossings = 0;
+    for (let i = beep + 2400; i < beep + 9600; i++) if (at(i) < 0 && at(i + 1) >= 0) crossings++;
+    assert.ok(Math.abs(crossings / 0.15 - 1000) < 15, `${speed}x: pitch ${crossings / 0.15} Hz`);
+  }));
+});
+
 test('a recording cut off by a crash can be recovered', async () => {
   const id = await record('Crash', video.subarray(0, Math.floor(video.length * 0.6)));
   await halt();
@@ -183,4 +206,10 @@ test('other websites cannot reach the server', async () => {
   assert.equal(status, 403);
   assert.equal((await call('GET', 'recordings/..%2F..%2Fetc')).status, 404);
   assert.equal((await fetch(`${BASE}/..%2fpackage.json`)).status, 404);
+});
+
+test('the on-screen camera only obeys the newest circle, and never one from another website', async () => {
+  const { data } = await call('POST', 'overlay/poll', { status: 'running', token: 'old' });
+  assert.equal(data.show, false);
+  assert.equal((await call('POST', 'overlay/poll', {}, { origin: 'https://evil.example' })).status, 403);
 });

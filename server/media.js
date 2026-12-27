@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import ffmpegPath from 'ffmpeg-static';
-import { FPS, LEVEL_WINDOW, keptSegments } from '../public/lib/edits.js';
+import { FPS, LEVEL_WINDOW, keptSegments, speedOf } from '../public/lib/edits.js';
 
 const running = new Set();
 process.on('exit', () => running.forEach((child) => child.kill('SIGKILL')));
@@ -92,10 +92,13 @@ export function exportArgs(input, out, edit, hasAudio) {
   const pick = (margin) => segments
     .map(([a, b]) => `gte(t,${(a - offset - margin).toFixed(4)})*lt(t,${(b - offset - margin).toFixed(4)})`)
     .join('+');
-  const filters = [`[0:v]fps=${FPS},select='${pick(0.5 / FPS)}',setpts=N/${FPS}/TB[v]`];
+  const speed = speedOf(edit);
+  const faster = speed === 1 ? '' : `,setpts=PTS/${speed},fps=${FPS}`;
+  const filters = [`[0:v]fps=${FPS},select='${pick(0.5 / FPS)}',setpts=N/${FPS}/TB${faster}[v]`];
   const maps = ['-map', '[v]'];
   if (hasAudio) {
-    filters.push(`[0:a]aresample=48000:async=1:first_pts=0,asetnsamples=n=240:p=0,aselect='${pick(0.0025)}',asetpts=N/SR/TB[a]`);
+    // atempo changes the speed of speech without changing its pitch.
+    filters.push(`[0:a]aresample=48000:async=1:first_pts=0,asetnsamples=n=240:p=0,aselect='${pick(0.0025)}',asetpts=N/SR/TB${speed === 1 ? '' : `,atempo=${speed}`}[a]`);
     maps.push('-map', '[a]', ...AAC);
   }
   return ['-y', '-ss', offset.toFixed(4), '-t', length.toFixed(4), '-i', input,

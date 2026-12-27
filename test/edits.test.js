@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanEdit, findPauses, formatTime, isUnedited, keptDuration, keptSegments, subtractRange } from '../public/lib/edits.js';
+import { cleanEdit, finalDuration, findPauses, formatTime, isUnedited, keptDuration, keptSegments, subtractRange } from '../public/lib/edits.js';
 
 const level = (...parts) => parts.flatMap(([db, seconds]) => Array(Math.round(seconds / 0.05)).fill(db));
 
@@ -12,7 +12,7 @@ test('cutting everything leaves nothing', () => {
   assert.deepEqual(keptSegments({ start: 0, end: 5, cuts: [[0, 5]] }), []);
 });
 test('repairs bad edits', () => {
-  assert.deepEqual(cleanEdit({ start: -4, end: 99, cuts: [[5, 2], ['a', 3], [8, 50]] }, 10), { start: 0, end: 10, cuts: [[8, 10]] });
+  assert.deepEqual(cleanEdit({ start: -4, end: 99, cuts: [[5, 2], ['a', 3], [8, 50]] }, 10), { start: 0, end: 10, cuts: [[8, 10]], speed: 1 });
   assert.ok(isUnedited(cleanEdit(null, 10), 10));
 });
 test('restoring part of a cut splits it', () => {
@@ -34,4 +34,10 @@ test('formats time', () => {
   assert.equal(formatTime(3725), '1:02:05');
   assert.equal(formatTime(65.37, true), '1:05.3');
   assert.equal(formatTime(0.3, true), '0:00.3');
+});
+test('speed shortens the video and is kept within reason', () => {
+  assert.equal(finalDuration({ start: 0, end: 12, cuts: [[2, 6]], speed: 1.25 }), 6.4);
+  assert.equal(finalDuration({ start: 0, end: 12, cuts: [] }), 12, 'edits saved before speed existed');
+  assert.deepEqual([9, 0, 'x', 1.2].map((speed) => cleanEdit({ speed }, 10).speed), [2, 0.5, 1, 1.2]);
+  assert.equal(isUnedited(cleanEdit({ speed: 1.2 }, 10), 10), false);
 });
