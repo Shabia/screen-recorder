@@ -9,13 +9,14 @@ import * as store from './store.js';
 import * as media from './media.js';
 import * as dropbox from './dropbox.js';
 import * as overlay from './overlay.js';
+import { fillersIn } from './speech.js';
 import { cleanEdit, finalDuration, isUnedited } from '../public/lib/edits.js';
 
 const { UserError, fileIn } = store;
 const PORT = Number(process.env.PORT) || 4747;
 const ORIGINS = [`http://localhost:${PORT}`, `http://127.0.0.1:${PORT}`];
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.mp4': 'video/mp4' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.mp4': 'video/mp4', '.woff2': 'font/woff2' };
 const CSP = "default-src 'self'; media-src 'self' blob:; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
 
 // ---- Background work, one job per recording ----
@@ -213,6 +214,18 @@ async function route(req, res, url) {
       return reply(res);
     }
     if (is('GET', 'api', 'recordings', 'levels')) return sendFile(req, res, fileIn(id, 'levels.json'), { 'Content-Type': 'application/json' });
+    if (is('GET', 'api', 'recordings', 'fillers')) {
+      const saved = await fs.readFile(fileIn(id, 'fillers.json'), 'utf8').catch(() => 'null');
+      return reply(res, { fillers: JSON.parse(saved) });
+    }
+    if (is('POST', 'api', 'recordings', 'fillers')) {
+      const meta = await store.read(id);
+      if (meta.status !== 'ready') throw new UserError('This recording is not ready yet.', 409);
+      if (!meta.hasAudio) throw new UserError('This recording has no sound.');
+      return reply(res, startJob(id, 'fillers', async (job) => {
+        await store.writeAtomic(fileIn(id, 'fillers.json'), JSON.stringify(await fillersIn(fileIn(id, 'video.mp4'), job)));
+      }));
+    }
     if (is('GET', 'api', 'recordings', 'video')) return sendFile(req, res, fileIn(id, 'video.mp4'));
     if (is('POST', 'api', 'recordings', 'export')) {
       await store.read(id);

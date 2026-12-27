@@ -58,7 +58,7 @@ function draw() {
     else resizeTo(1280, 720);
   }
   const { width: W, height: H } = canvas;
-  ctx.fillStyle = '#10243b';
+  ctx.fillStyle = '#161616';
   ctx.fillRect(0, 0, W, H);
 
   if (opts.layout === 'camera') {

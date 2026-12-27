@@ -11,6 +11,7 @@ Record your screen with your face in a circle in the corner, trim it, and share 
 - Saves to disk every two seconds, so length is limited only by disk space and a crash keeps what you recorded
 - Trims the start and end, removes quiet starts, endings and pauses, and cuts any part in the middle
 - Records at your screen's full resolution, up to 4096 x 2304
+- Finds filler words such as “um”, “uh”, “like” and repeated words, checks that each cut leaves the words around it intact, and lets you choose what goes
 - Speeds up the video from 1.1x to 1.5x while keeping your voice at its normal pitch
 - Shares on YouTube, downloads an MP4, or sends it to Dropbox
 
@@ -34,6 +35,10 @@ The floating camera is a small Mac app in `mac/`, built the first time you start
 
 Recordings are kept in `Movies/Screen Recorder` on your Mac. Nothing is uploaded unless you choose Dropbox.
 
+## Filler words
+
+**Find filler words** in the editor uses the speech recognition built into macOS 26 or newer. Your recording never leaves your Mac. The app tries each cut on a short clip and listens to the result, and suggests it only if the words on both sides are still there. English only.
+
 ## Share on YouTube
 
 **Share on YouTube** prepares the file and shows it in Finder. Open YouTube from the button that appears, drag the file in, choose Unlisted, and copy the link.
@@ -56,7 +61,7 @@ To get a link automatically, open **Dropbox settings** in the editor and follow 
 | --- | --- |
 | Space | Play or pause |
 | Left, Right | Move one second |
-| Left, Right on a yellow end | Trim by a tenth of a second, or one second with Shift |
+| Left, Right on a teal end | Trim by a tenth of a second, or one second with Shift |
 | Delete | Cut the selected part |
 | Command Z | Undo |
 

@@ -81,6 +81,13 @@ export async function loudness(file) {
   return levels;
 }
 
+/** The whole sound track as 16-bit mono samples. */
+export async function pcm(file, rate) {
+  const parts = [];
+  await ffmpeg(['-i', file, '-vn', '-af', 'aresample=async=1:first_pts=0', '-ac', '1', '-ar', String(rate), '-f', 's16le', 'pipe:1'], { onData: (d) => parts.push(d) });
+  return Buffer.concat(parts);
+}
+
 /** Build the ffmpeg arguments for an edit. Cuts land on exact frames so sound stays in sync. */
 export function exportArgs(input, out, edit, hasAudio) {
   const snap = (t) => Math.round(t * FPS) / FPS;
@@ -97,8 +104,11 @@ export function exportArgs(input, out, edit, hasAudio) {
   const filters = [`[0:v]fps=${FPS},select='${pick(0.5 / FPS)}',setpts=N/${FPS}/TB${faster}[v]`];
   const maps = ['-map', '[v]'];
   if (hasAudio) {
+    // Fade for a few milliseconds at every join, so cuts between words do not click.
+    const joins = segments.slice(1).flatMap(([a], i) => [segments[i][1], a]).map((t) => (t - offset).toFixed(4));
+    const soften = joins.length ? `volume='${joins.map((t) => `clip(abs(t+0.0025-${t})/0.012,0,1)`).join('*')}':eval=frame,` : '';
     // atempo changes the speed of speech without changing its pitch.
-    filters.push(`[0:a]aresample=48000:async=1:first_pts=0,asetnsamples=n=240:p=0,aselect='${pick(0.0025)}',asetpts=N/SR/TB${speed === 1 ? '' : `,atempo=${speed}`}[a]`);
+    filters.push(`[0:a]aresample=48000:async=1:first_pts=0,asetnsamples=n=240:p=0,${soften}aselect='${pick(0.0025)}',asetpts=N/SR/TB${speed === 1 ? '' : `,atempo=${speed}`}[a]`);
     maps.push('-map', '[a]', ...AAC);
   }
   return ['-y', '-ss', offset.toFixed(4), '-t', length.toFixed(4), '-i', input,
