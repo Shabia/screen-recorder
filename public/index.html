@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Screen Recorder</title>
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <main id="record" hidden>
+    <h1 class="sr">Record your screen</h1>
+    <div class="studio">
+      <div class="stage-area">
+        <div class="stage" id="stage">
+          <video id="preview" muted autoplay playsinline aria-label="Preview of your recording"></video>
+          <button id="bubble" class="bubble" hidden aria-label="Your camera. Drag it, or use the arrow keys, to move it."></button>
+          <p id="stage-note" class="stage-note"></p>
+          <p id="countdown" class="countdown" hidden aria-live="assertive"></p>
+        </div>
+        <div class="deck" id="deck">
+          <div class="deck-ready" id="deck-ready">
+            <button id="share" class="btn">Choose what to share</button>
+            <button id="start" class="btn record">Start recording</button>
+          </div>
+          <div class="deck-live" id="deck-live" hidden>
+            <span class="live-dot" aria-hidden="true"></span>
+            <span id="clock" class="clock" role="timer">0:00</span>
+            <button id="pause" class="btn">Pause</button>
+            <button id="stop" class="btn record">Finish</button>
+            <button id="discard" class="btn quiet">Discard</button>
+          </div>
+          <p id="save-warning" class="warning" role="alert" hidden></p>
+        </div>
+      </div>
+      <form class="sources" id="sources">
+        <fieldset class="choice">
+          <legend>What to record</legend>
+          <label><input type="radio" name="layout" value="both" checked><span>Screen and camera</span></label>
+          <label><input type="radio" name="layout" value="screen"><span>Screen only</span></label>
+          <label><input type="radio" name="layout" value="camera"><span>Camera only</span></label>
+        </fieldset>
+        <button type="button" id="allow" class="btn" hidden>Turn on camera and microphone</button>
+        <label class="field">Camera <select id="camera"><option value="">Off</option></select></label>
+        <label class="field">Microphone <select id="mic"><option value="">Off</option></select></label>
+        <meter id="level" class="level" min="0" max="1" value="0" aria-label="Microphone level"></meter>
+        <p id="mic-note" class="hint" hidden></p>
+        <fieldset class="choice inline" id="sizes">
+          <legend>Camera size</legend>
+          <label><input type="radio" name="size" value="0.2"><span>Small</span></label>
+          <label><input type="radio" name="size" value="0.28" checked><span>Medium</span></label>
+          <label><input type="radio" name="size" value="0.42"><span>Large</span></label>
+        </fieldset>
+        <label class="field">Quality
+          <select id="quality"><option value="1080">Full HD, 1080p</option><option value="1440">Sharper, 1440p</option></select>
+        </label>
+        <label class="check"><input type="checkbox" id="mirror" checked> Mirror my camera</label>
+        <label class="check"><input type="checkbox" id="floating" checked> Show floating controls</label>
+        <p id="floating-note" class="hint"></p>
+      </form>
+    </div>
+    <section class="library" aria-labelledby="library-title">
+      <div class="library-head">
+        <h2 id="library-title">Your recordings</h2>
+        <p id="space" class="hint"></p>
+      </div>
+      <ul id="recordings"></ul>
+    </section>
+  </main>
+
+  <main id="edit" hidden>
+    <header class="edit-head">
+      <a href="#/" class="btn quiet">All recordings</a>
+      <h1 class="title-wrap"><input id="title" class="title" aria-label="Recording name" maxlength="200" spellcheck="false"></h1>
+    </header>
+    <div id="processing" class="processing" hidden>
+      <p id="processing-text" role="status"></p>
+      <progress id="processing-bar" max="1"></progress>
+      <button id="recover" class="btn" hidden>Recover this recording</button>
+    </div>
+    <div id="editor" hidden>
+      <div class="edit-grid">
+        <div class="player"><video id="video" playsinline preload="auto"></video></div>
+        <aside class="send">
+          <h2>Share it</h2>
+          <p id="final-length" class="hint"></p>
+          <button id="dropbox" class="btn primary">Save to Dropbox</button>
+          <button id="download" class="btn">Download video</button>
+          <div id="job" class="job" hidden><p id="job-text" role="status"></p><progress id="job-bar" max="1"></progress></div>
+          <div id="result" class="result" hidden></div>
+          <button id="dropbox-settings" class="btn quiet">Dropbox settings</button>
+          <button id="delete" class="btn quiet danger">Move to Trash</button>
+        </aside>
+      </div>
+      <section class="trim" aria-label="Trim the video">
+        <div class="trim-bar">
+          <button id="play" class="btn play">Play</button>
+          <span class="clock"><span id="now">0:00.0</span> of <span id="total">0:00.0</span></span>
+          <span class="grow"></span>
+          <button id="tidy" class="btn trim-btn">Trim quiet start and end</button>
+          <button id="cut-pauses" class="btn">Cut all pauses</button>
+          <button id="cut-selection" class="btn" disabled>Cut selection</button>
+          <button id="undo" class="btn quiet" disabled>Undo</button>
+          <button id="reset" class="btn quiet" disabled>Reset</button>
+        </div>
+        <div class="scroller" id="scroller">
+          <div class="timeline" id="timeline">
+            <div class="wave" id="wave">
+              <canvas id="canvas"></canvas>
+              <div class="shade" id="shade-start"></div>
+              <div class="shade" id="shade-end"></div>
+              <div id="cuts"></div>
+              <div id="selection" class="selection" hidden></div>
+              <div class="kept" id="kept"></div>
+              <button class="handle start" id="handle-start" role="slider" aria-label="Start of video"></button>
+              <button class="handle end" id="handle-end" role="slider" aria-label="End of video"></button>
+              <div class="playhead" id="playhead"></div>
+            </div>
+            <div class="pauses" id="pauses"></div>
+          </div>
+        </div>
+        <div class="trim-foot">
+          <p class="hint" id="trim-hint"></p>
+          <label class="zoom">Zoom <input id="zoom" type="range" min="0" max="5" step="0.25" value="0"></label>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="dropbox-dialog" aria-labelledby="dropbox-title">
+    <h2 id="dropbox-title">Dropbox settings</h2>
+    <p id="dropbox-status"></p>
+    <div id="dropbox-setup">
+      <p>Connect your account to get a share link automatically after each upload. You do this once.</p>
+      <ol>
+        <li>Open the <a href="https://www.dropbox.com/developers/apps/create" target="_blank" rel="noreferrer">Dropbox app page</a>. Choose Scoped access, then App folder, and give it any name.</li>
+        <li>In Permissions, tick <b>files.content.write</b>, <b>sharing.write</b> and <b>sharing.read</b>, then press Submit.</li>
+        <li>In Settings, add this redirect URI:<br><code id="redirect"></code></li>
+        <li>Copy the App key from Settings and paste it here.</li>
+      </ol>
+      <form id="dropbox-form"><label class="field">App key <input id="app-key" autocomplete="off" spellcheck="false" required></label>
+        <button class="btn primary">Connect Dropbox</button></form>
+    </div>
+    <button id="dropbox-disconnect" class="btn" hidden>Disconnect</button>
+    <button id="dropbox-close" class="btn quiet">Close</button>
+  </dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

@@ -1,0 +1,52 @@
+# Screen Recorder
+
+Record your screen with your face in a circle in the corner, trim it, and share it. It works like Loom, but it runs on your own Mac and has no time limit.
+
+## What it does
+
+- Records a tab, a window or your whole screen, with your camera and microphone
+- Moves and resizes the camera circle, or records only the screen or only the camera
+- Pauses and resumes, with floating controls that stay on top of other windows
+- Saves to disk every two seconds, so length is limited only by disk space and a crash keeps what you recorded
+- Trims the start and end, removes quiet starts, endings and pauses, and cuts any part in the middle
+- Downloads an MP4, or sends it to Dropbox
+
+## Start it
+
+You need a Mac with [Node.js](https://nodejs.org) 20 or newer and Google Chrome.
+
+```bash
+npm install
+```
+
+```bash
+npm start
+```
+
+Chrome opens at http://localhost:4747. You can also double-click `start.command` in Finder.
+
+The first time you record, macOS asks you to let Chrome use your camera, microphone and screen. For the screen, turn on Google Chrome in System Settings, Privacy & Security, Screen & System Audio Recording, then reopen Chrome.
+
+Recordings are kept in `Movies/Screen Recorder` on your Mac. Nothing is uploaded unless you choose Dropbox.
+
+## Share with Dropbox
+
+If the Dropbox app is installed, **Save to Dropbox** copies the video into `Dropbox/Screen Recordings` and shows it in Finder. Right-click it and choose Copy Dropbox link.
+
+To get a link automatically, open **Dropbox settings** in the editor and follow the steps there once. You create your own free Dropbox app and paste its app key. The sign-in is stored only on your Mac, in `~/.screen-recorder`.
+
+## Keyboard shortcuts in the editor
+
+| Key | Action |
+| --- | --- |
+| Space | Play or pause |
+| Left, Right | Move one second |
+| Left, Right on a yellow end | Trim by a tenth of a second, or one second with Shift |
+| Delete | Cut the selected part |
+| Command Z | Undo |
+
+## Tests
+
+```bash
+npm test
+```
