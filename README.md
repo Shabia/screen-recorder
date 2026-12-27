@@ -9,7 +9,8 @@ Record your screen with your face in a circle in the corner, trim it, and share 
 - Pauses and resumes, with floating controls that stay on top of other windows
 - Saves to disk every two seconds, so length is limited only by disk space and a crash keeps what you recorded
 - Trims the start and end, removes quiet starts, endings and pauses, and cuts any part in the middle
-- Downloads an MP4, or sends it to Dropbox
+- Records at your screen's full resolution, up to 4096 x 2304
+- Shares on YouTube, downloads an MP4, or sends it to Dropbox
 
 ## Start it
 
@@ -28,6 +29,16 @@ Chrome opens at http://localhost:4747. You can also double-click `start.command`
 The first time you record, macOS asks you to let Chrome use your camera, microphone and screen. For the screen, turn on Google Chrome in System Settings, Privacy & Security, Screen & System Audio Recording, then reopen Chrome.
 
 Recordings are kept in `Movies/Screen Recorder` on your Mac. Nothing is uploaded unless you choose Dropbox.
+
+## Share on YouTube
+
+**Share on YouTube** prepares the file and shows it in Finder. Open YouTube from the button that appears, drag the file in, choose Unlisted, and copy the link.
+
+The upload goes through YouTube's own page because YouTube locks videos sent by personal apps as private. Videos over 15 minutes need a [verified account](https://www.youtube.com/verify).
+
+## Quality
+
+An unedited recording is shared exactly as it was recorded. An edited one is encoded once more at a quality that looks identical. It is not mathematically lossless, and YouTube always compresses what you upload. Recording at best quality gives YouTube the most to work with. At that setting an hour can take up to 27 GB, though most screens need far less.
 
 ## Share with Dropbox
 

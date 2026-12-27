@@ -8,8 +8,8 @@ const size = (bytes) => bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Mat
 async function loadLibrary() {
   const state = await api('GET', 'state');
   editor.setDropbox(state.dropbox);
-  const hours = state.freeBytes / 2.8e9; // about 6 Mbit/s
-  $('space').textContent = hours > 100 ? 'Room for more than 100 hours' : hours >= 2 ? `Room for about ${Math.floor(hours)} hours` : `Only ${size(state.freeBytes)} of disk space left`;
+  const hours = state.freeBytes / 27e9; // the most that best quality can use, 60 Mbit/s
+  $('space').textContent = hours > 100 ? 'Room for more than 100 hours' : hours >= 2 ? `Room for at least ${Math.floor(hours)} hours` : `Only ${size(state.freeBytes)} of disk space left`;
   $('recordings').replaceChildren(...state.recordings.map((r) => {
     const li = document.createElement('li');
     const a = document.createElement('a');

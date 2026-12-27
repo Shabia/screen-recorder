@@ -93,7 +93,7 @@ const fileName = (title) => {
   return `${safe || 'Recording'}.mp4`;
 };
 
-const reveal = (file) => { if (process.platform === 'darwin') spawn('/usr/bin/open', ['-R', file], { stdio: 'ignore' }); };
+const reveal = (file) => { if (process.platform === 'darwin' && !process.env.NO_OPEN) spawn('/usr/bin/open', ['-R', file], { stdio: 'ignore' }); };
 
 // ---- HTTP helpers ----
 async function body(req, limit) {
@@ -218,6 +218,20 @@ async function route(req, res, url) {
       const name = fileName(meta.title);
       const ascii = name.replace(/[^\x20-\x7e]/g, '_');
       return sendFile(req, res, fileIn(id, file), { 'Content-Disposition': `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name).replace(/['()]/g, escape)}` });
+    }
+    if (is('POST', 'api', 'recordings', 'youtube')) {
+      const meta = await store.read(id);
+      return reply(res, startJob(id, 'youtube', async (job) => {
+        const file = await renderEdit(id, job);
+        // YouTube uses the file name as the title. A hard link gives it a good name without using more space.
+        const dir = fileIn(id, 'For YouTube');
+        await fs.rm(dir, { recursive: true, force: true });
+        await fs.mkdir(dir);
+        const named = path.join(dir, fileName(meta.title));
+        await fs.link(file, named);
+        reveal(named);
+        return { savedAs: path.basename(named) };
+      }));
     }
     if (is('POST', 'api', 'recordings', 'dropbox')) {
       const meta = await store.read(id);

@@ -131,6 +131,20 @@ test('a recording cut off by a crash can be recovered', async () => {
   assert.ok(meta.duration > 4, `kept ${meta.duration}s`);
 });
 
+test('YouTube: an unedited recording is handed over byte for byte, named after its title', async () => {
+  const id = await record('My demo', video);
+  await call('POST', `recordings/${id}/finish`, { seconds: 12 });
+  await settle(id);
+  const shared = async () => { await call('POST', `recordings/${id}/youtube`); return (await settle(id)).job.result.savedAs; };
+  const at = (...p) => path.join(dir, 'recordings', id, ...p);
+  assert.equal(await shared(), 'My demo.mp4');
+  assert.ok((await fs.readFile(at('For YouTube', 'My demo.mp4'))).equals(await fs.readFile(at('video.mp4'))));
+  await call('PATCH', `recordings/${id}`, { title: 'Renamed', edit: { start: 2, end: 6, cuts: [] } });
+  await shared();
+  assert.deepEqual(await fs.readdir(at('For YouTube')), ['Renamed.mp4']);
+  assert.ok(Math.abs((await probe(at('For YouTube', 'Renamed.mp4'))).duration - 4) < 0.07);
+});
+
 test('Dropbox folder: copies without overwriting', async () => {
   const id = await record('Same name', video);
   await call('POST', `recordings/${id}/finish`, { seconds: 12 });

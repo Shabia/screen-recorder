@@ -75,7 +75,7 @@ function render() {
   const kept = keptDuration(edit);
   $('final-length').textContent = isUnedited(edit, duration) ? `Final video: ${formatTime(kept)}` : `Final video: ${formatTime(kept)}, trimmed from ${formatTime(duration)}`;
   const nothing = kept < 0.05;
-  $('download').disabled = $('dropbox').disabled = working || nothing;
+  $('youtube').disabled = $('download').disabled = $('dropbox').disabled = working || nothing;
 }
 
 function setSelection(range) {
@@ -172,6 +172,27 @@ async function download() {
   a.download = '';
   a.click();
   toast('Your video is in your Downloads folder.');
+}
+/**
+ * Uploads go through YouTube's own page on purpose: YouTube locks videos sent by
+ * personal apps as private, so those could never be shared.
+ */
+async function shareOnYouTube() {
+  const long = keptDuration(edit) > 15 * 60;
+  const job = await runJob('youtube');
+  if (!job) return;
+  const box = $('result');
+  const steps = document.createElement('ol');
+  const step = (...parts) => { const li = document.createElement('li'); li.append(...parts); steps.append(li); };
+  const link = (href, text) => Object.assign(document.createElement('a'), { href, textContent: text, target: '_blank', rel: 'noreferrer' });
+  const open = link('https://www.youtube.com/upload', 'Open YouTube');
+  open.className = 'btn primary';
+  if (long) step('This video is over 15 minutes, so YouTube needs your phone number once. ', link('https://www.youtube.com/verify', 'Verify it here'), ' first.');
+  step(`Open YouTube, then drag in “${job.result.savedAs}” from the Finder window.`);
+  step('Under Visibility, choose Unlisted. Only people with the link can watch.');
+  step('Copy the video link and share it. The sharpest version can take a while to appear.');
+  box.replaceChildren(open, steps);
+  box.hidden = false;
 }
 async function sendToDropbox() {
   if (!dropbox.connected && !dropbox.folder) return $('dropbox-dialog').showModal();
@@ -272,6 +293,7 @@ export function setup() {
   $('reset').onclick = () => change({});
   $('download').onclick = download;
   $('dropbox').onclick = sendToDropbox;
+  $('youtube').onclick = shareOnYouTube;
   $('title').onchange = async (e) => {
     const title = e.target.value.trim();
     if (!title) { e.target.value = rec.title; return; }

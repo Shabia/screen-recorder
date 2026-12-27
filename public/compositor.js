@@ -8,7 +8,7 @@ const feeds = { screen: null, camera: null };
 let writer = null;
 let busy = false;
 let locked = false;
-let opts = { layout: 'both', x: 0.12, y: 0.8, size: 0.28, mirror: true, maxHeight: 1080 };
+let opts = { layout: 'both', x: 0.12, y: 0.8, size: 0.28, mirror: true, maxHeight: 2304 };
 let drawn = null; // the bubble as currently drawn, easing toward where it should be
 
 function resizeTo(width, height) {

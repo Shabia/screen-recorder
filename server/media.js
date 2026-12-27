@@ -40,8 +40,9 @@ export async function probe(file) {
   };
 }
 
-const X264 = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p'];
-const AAC = ['-c:a', 'aac', '-b:a', '160k'];
+// CRF 12 is visually identical to the recording. Lower mostly makes bigger files.
+const X264 = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '12', '-profile:v', 'high', '-pix_fmt', 'yuv420p'];
+const AAC = ['-c:a', 'aac', '-b:a', '320k'];
 
 /** Turn the raw browser recording into a seekable MP4, without re-encoding video when possible. */
 export async function finalize(raw, out, onProgress) {

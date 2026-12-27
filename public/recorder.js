@@ -2,7 +2,8 @@ import { $, api, toast, wait } from './api.js';
 import { formatTime } from './lib/edits.js';
 
 const CHUNK_MS = 2000;
-const FORMATS = ['video/webm;codecs=h264,opus', 'video/x-matroska;codecs=avc1,opus', 'video/mp4;codecs=avc1.640033,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus'];
+// High Profile H.264 first, up to 4096 x 2304. The file is kept as is, never re-encoded, unless you edit it.
+const FORMATS = ['video/x-matroska;codecs=avc1.640033,opus', 'video/webm;codecs=h264,opus', 'video/x-matroska;codecs=avc1,opus', 'video/mp4;codecs=avc1.640033,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus'];
 export const supported = 'MediaStreamTrackProcessor' in window && 'MediaStreamTrackGenerator' in window && Boolean(navigator.mediaDevices?.getDisplayMedia);
 
 const saved = JSON.parse(localStorage.getItem('setup') ?? '{}');
@@ -17,6 +18,7 @@ let screen = null;
 let live = null; // the recording in progress
 let floating = null;
 let bubble = { x: saved.x ?? 0.12, y: saved.y ?? 0.8 };
+let frame = { width: 1280, height: 720 }; // size of the finished picture
 let active = false;
 let onFinished = () => {};
 
@@ -30,7 +32,7 @@ function startCompositor() {
   worker = new Worker('/compositor.js');
   output = new MediaStreamTrackGenerator({ kind: 'video' });
   worker.postMessage({ output: output.writable }, [output.writable]);
-  worker.onmessage = ({ data }) => { $('stage').style.aspectRatio = `${data.width} / ${data.height}`; placeBubble(); };
+  worker.onmessage = ({ data }) => { frame = data; $('stage').style.aspectRatio = `${data.width} / ${data.height}`; placeBubble(); };
   $('preview').srcObject = new MediaStream([output]);
 }
 function feed(kind, track) {
@@ -161,7 +163,7 @@ async function chooseScreen() {
   let stream;
   try {
     stream = await navigator.mediaDevices.getDisplayMedia({
-      video: { frameRate: { ideal: 30 } },
+      video: { frameRate: { ideal: 30 }, width: { ideal: 4096 }, height: { ideal: 2304 } },
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
       systemAudio: 'include', surfaceSwitching: 'include', selfBrowserSurface: 'exclude', monitorTypeSurfaces: 'include',
     });
@@ -287,7 +289,7 @@ async function start() {
     worker.postMessage({ locked: true });
     const mimeType = FORMATS.find((f) => MediaRecorder.isTypeSupported(f));
     const recorder = new MediaRecorder(new MediaStream([output, ...audio.destination.stream.getAudioTracks()]), {
-      mimeType, videoBitsPerSecond: $('quality').value === '1440' ? 10e6 : 6e6, audioBitsPerSecond: 160e3, videoKeyFrameIntervalDuration: 2000,
+      mimeType, videoBitsPerSecond: Math.min(60e6, Math.max(12e6, frame.width * frame.height * 7.5)), audioBitsPerSecond: 256e3, videoKeyFrameIntervalDuration: 2000,
     });
     const upload = uploader(id);
     recorder.ondataavailable = (e) => { if (live && !live.discarded) upload.add(e.data); };
@@ -389,7 +391,7 @@ export function setup(finished) {
     const el = value && document.querySelector(`[name=${name}][value="${value}"]`);
     if (el) el.checked = true;
   }
-  if (saved.quality) $('quality').value = saved.quality;
+  if (saved.resolution) $('quality').value = saved.resolution;
   if (saved.mirror === false) $('mirror').checked = false;
   $('allow').onclick = () => { delete saved.camera; delete saved.mic; turnOn(); };
   $('camera').onchange = (e) => { remember({ camera: e.target.value }); setCamera(e.target.value); };
@@ -400,7 +402,7 @@ export function setup(finished) {
   $('stop').onclick = () => finish();
   $('discard').onclick = discard;
   $('sources').onsubmit = (e) => e.preventDefault();
-  $('sources').addEventListener('change', () => { remember({ layout: layout(), size: String(size()), quality: $('quality').value, mirror: $('mirror').checked }); refresh(); });
+  $('sources').addEventListener('change', () => { remember({ layout: layout(), size: String(size()), resolution: $('quality').value, mirror: $('mirror').checked }); refresh(); });
   navigator.mediaDevices?.addEventListener('devicechange', () => { if (active) listDevices(); });
   // Chrome keeps sound off until the first click on the page.
   addEventListener('pointerdown', () => audio?.context.resume());
